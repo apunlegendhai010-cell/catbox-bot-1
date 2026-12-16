@@ -1,0 +1,23 @@
+name: Debug probe (temporary)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Probe the hub from a runner IP
+        env:
+          HUB: ${{ secrets.CONTROL_PLANE_URL }}
+        run: |
+          set -x
+          echo "== GET /api/nodes from runner =="
+          curl -s -o /tmp/nodes.txt -D /tmp/nodes.h -w "HTTP %{http_code}\n" --max-time 15 "$HUB/api/nodes" || true
+          head -c 200 /tmp/nodes.h 2>/dev/null; head -c 200 /tmp/nodes.txt 2>/dev/null; echo
+          echo "== POST /internal/nodes/heartbeat (wrong secret, expect 401 if reachable) =="
+          curl -s -o /tmp/hb.txt -D /tmp/hb.h -w "HTTP %{http_code}\n" --max-time 15 -X POST \
+            -H "Content-Type: application/json" -H "X-Catbox-Secret: probe-wrong-secret" \
+            -d '{"node_id":"probe"}' "$HUB/internal/nodes/heartbeat" || true
+          head -c 200 /tmp/hb.txt 2>/dev/null; echo
